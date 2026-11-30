@@ -14,23 +14,25 @@ The script will automatically create a virtual environment and install the requi
 
 ## Running the Script
 
-1. Download the `createwebsite.py` script.
+1. Select the AWS account that holds the domain (for example `pie`).
 
-2. Run the script:
+2. Run the script (the `website` alias for `~/.scripts/.python-scripts/create-website.py`):
 
    ```bash
-   python createwebsite.py
+   website
    ```
 
 3. Follow the prompts:
    - Enter the domain name (must be registered in AWS Route53)
-   - Enter your GitHub username and access token (if not set as environment variables)
+   - Answer whether the GitHub mirror goes under an organization (default: no)
+   - Type the Vaultwarden password if `FORGEJO_TOKEN` / `GITHUB_ACCESS_TOKEN` are not already set
 
 The script will:
 
 - Sanitize the domain name to create a repository name
-- Create a new private GitHub repository in your account
-- Clone the template repository and set up remotes
+- Create a private Forgejo repository `leo/<repo>` (git.leopaska.xyz); this is `origin`
+- Create a private GitHub copy `l3ocifer/<repo>` with GitHub Actions off, add it as the `github` remote, and have Forgejo push-mirror every commit to it (`--no-github` skips this)
+- Clone this template from Forgejo (`leo/aws-s3-cdn-acm-website`) as the `upstream-template` remote
 - Set up AWS infrastructure using Terraform
 - Initialize and customize a Next.js app
 - Deploy the website to AWS
@@ -40,7 +42,7 @@ The script will:
 The following Terraform variables are used:
 
 - `domain_name`: The domain name for your website
-- `repo_name`: The name of the GitHub repository
+- `repo_name`: The name of the repository (the same on Forgejo and on the GitHub mirror)
 - `tf_state_bucket_name`: The name of the S3 bucket for Terraform state
 - `website_bucket_name`: The name of the S3 bucket for the website
 
@@ -48,14 +50,15 @@ These variables are managed through Terraform and do not need to be set as envir
 
 ## Notes
 
-- SSH Authentication: The script uses SSH for Git operations. Ensure your SSH keys are set up and added to your GitHub account.
+- Where the code lives: Forgejo is the source of truth. GitHub is an offsite backup that only Forgejo's push mirror writes to: never push to it, open PRs or file issues there (the next mirror sync overwrites them). There is no fallback to a GitHub-primary repo: without a Forgejo token the script stops.
+- SSH Authentication: Git uses SSH. Forgejo fetches over `git@git.leopaska.xyz` and pushes over `ssh://git@git-ssh.leopaska.xyz` (the Cloudflare TCP tunnel).
 - AWS Configuration: Make sure your AWS CLI is configured (`aws configure`) and you have the necessary permissions.
 - Environment Variables: Sensitive information like `GITHUB_ACCESS_TOKEN` should be handled securely and not committed to version control.
 - Virtual Environment: The script creates a temporary virtual environment for its execution and cleans it up afterwards, regardless of success or failure.
 
 ## Troubleshooting
 
-- GitHub Authentication Errors: Ensure your SSH keys are correctly configured and your GitHub access token is valid.
+- Token Errors: `FORGEJO_TOKEN` and `GITHUB_ACCESS_TOKEN` load from Vaultwarden (`eval "$(vw-env core)"`). The push mirror uses `FORGEJO_GH_MIRROR_PAT`, else `GITHUB_ACCESS_TOKEN`.
 - AWS Permission Errors: Verify that your AWS credentials have the necessary permissions for the services used.
 - Dependency Issues: Make sure all required tools are installed (Python, Git, AWS CLI, Terraform, Node.js).
 
